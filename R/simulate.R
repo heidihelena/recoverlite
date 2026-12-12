@@ -53,6 +53,38 @@ build_dd_design <- function(p) {
       DeclareDesign::declare_measurement(
         y_true = fabricatr::reveal_outcomes(y_true ~ treatment)
       )
+  } else if (p$type == "multilab_trial") {
+    n_labs <- p$n_labs
+    m_arm <- p$n_per_arm_per_lab
+    eff <- p$effect
+    rho <- p$rho
+    lab_sd <- p$lab_sd
+    effect_sd <- p$effect_sd
+
+    dd <- DeclareDesign::declare_model(
+      lab = fabricatr::add_level(
+        N = n_labs,
+        a_l = rnorm(N) * lab_sd,
+        b_l = rnorm(N) * effect_sd
+      ),
+      unit = fabricatr::add_level(
+        N = 2L * m_arm,
+        baseline = rnorm(N),
+        eps = rnorm(N),
+        fabricatr::potential_outcomes(
+          y_true ~ a_l + (eff + b_l) * treatment + rho * baseline +
+            sqrt(1 - rho^2) * eps,
+          conditions = list(treatment = c(0, 1))
+        )
+      )
+    ) +
+      DeclareDesign::declare_assignment(
+        treatment = randomizr::block_ra(blocks = lab,
+                                        block_m = rep(m_arm, n_labs))
+      ) +
+      DeclareDesign::declare_measurement(
+        y_true = fabricatr::reveal_outcomes(y_true ~ treatment)
+      )
   } else {
     n_cl <- p$n_clusters
     n_pp <- p$n_per_cluster
@@ -173,7 +205,8 @@ fit_analysis <- function(analysis, dat) {
     linear_model = fit_lm(analysis, adat),
     lmm_random_intercept = fit_lmm(analysis, adat),
     cluster_mean_ttest = fit_cluster_ttest(analysis, adat),
-    mi_baseline_adjusted = fit_mi(analysis, dat)
+    mi_baseline_adjusted = fit_mi(analysis, dat),
+    lab_effect_ttest = fit_lab_ttest(analysis, dat)
   )
   utils::modifyList(out, res)
 }
@@ -292,6 +325,35 @@ fit_cluster_ttest <- function(analysis, adat) {
     crit <- stats::qt(1 - alpha / 2, df)
     list(estimate = est, se = se,
          p = 2 * stats::pt(abs(tval), df, lower.tail = FALSE),
+         ci_lo = est - crit * se, ci_hi = est + crit * se)
+  }, error = function(e) NULL)
+  if (is.null(res)) return(list(fatal = TRUE))
+  res
+}
+
+# Two-stage random-effects analysis for multi-laboratory trials: the
+# treatment contrast within each laboratory (retained sample), then a
+# one-sample t-test of those contrasts on (labs - 1) df. The laboratory
+# is the unit of inference. A laboratory with an empty arm is fatal.
+fit_lab_ttest <- function(analysis, dat) {
+  alpha <- analysis$alpha
+  res <- tryCatch({
+    labs <- unique(dat$lab)
+    adat <- dat[dat$retained, , drop = FALSE]
+    d <- vapply(labs, function(l) {
+      y1 <- adat$y_observed[adat$lab == l & adat$treatment == 1]
+      y0 <- adat$y_observed[adat$lab == l & adat$treatment == 0]
+      if (!length(y1) || !length(y0)) stop("empty arm")
+      mean(y1) - mean(y0)
+    }, numeric(1))
+    n_l <- length(d)
+    est <- mean(d)
+    se <- stats::sd(d) / sqrt(n_l)
+    if (!is.finite(se) || se <= 0) stop("degenerate contrasts")
+    df <- n_l - 1
+    crit <- stats::qt(1 - alpha / 2, df)
+    list(estimate = est, se = se,
+         p = 2 * stats::pt(abs(est / se), df, lower.tail = FALSE),
          ci_lo = est - crit * se, ci_hi = est + crit * se)
   }, error = function(e) NULL)
   if (is.null(res)) return(list(fatal = TRUE))

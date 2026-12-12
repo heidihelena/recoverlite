@@ -16,7 +16,8 @@ declare_recovery(
 \arguments{
 \item{target}{A \code{\link[=target_estimand]{target_estimand()}} object.}
 
-\item{data_strategy}{A \code{\link[=two_arm_trial]{two_arm_trial()}} or \code{\link[=cluster_trial]{cluster_trial()}} object.}
+\item{data_strategy}{A \code{\link[=two_arm_trial]{two_arm_trial()}}, \code{\link[=cluster_trial]{cluster_trial()}}, or
+\code{\link[=multilab_trial]{multilab_trial()}} object.}
 
 \item{measurement}{A \code{\link[=measured_outcome]{measured_outcome()}} object, or \code{NULL} to treat
 the outcome as perfectly reliable (recorded as an omission).}

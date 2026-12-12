@@ -135,6 +135,15 @@ design <- declare_recovery(
   MCSE (bootstrap for conditional diagnosands); conditional diagnosands
   report contributing counts and are marked unstable below 200; a margin
   within 2 MCSE of its threshold caps the verdict at RISK.
+* **Between-laboratory variation as a declared nuisance.**
+  `multilab_trial()` gives each laboratory its own treatment effect
+  around the target (the mean effect over laboratories). A
+  single-laboratory study analyzed with a pooled model then shows its
+  problem in coverage and target-null rejection, and more units in that
+  one laboratory make coverage of the target *worse*, not better. The
+  matching answer strategy, `lab_effect_ttest`, takes the laboratory as
+  the unit of inference. The between-laboratory SD has a declared upper
+  bound for the pessimistic rows and its own fragility curve.
 * **Replication yield, outside the verdict.** Under each target row the
   report gives the probability that an independent replication with the
   *same* design, of a result that reached significance, would itself be
@@ -172,9 +181,12 @@ differential attrition, optional one-sided noncompliance; answer
 strategies: complete-case linear model, baseline-adjusted multiple
 imputation (`mi_baseline_adjusted`); cluster-randomized parallel trials
 with random-intercept mixed models (Wald z / Satterthwaite /
-Kenward–Roger inference) and the cluster-level t-test.
+Kenward–Roger inference) and the cluster-level t-test; individually
+randomized multi-laboratory trials with a between-laboratory effect SD
+and a laboratory-level t-test.
 
-**Unsupported:** crossed and longitudinal random-effects structures,
+**Unsupported:** crossed, random-slope, and longitudinal random-effects
+structures,
 Bayesian answer strategies, prediction models, and latent-variable
 measurement models (manuscript §5.4).
 

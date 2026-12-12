@@ -52,7 +52,9 @@ effect_fragility <- function(design, effects = NULL, sims = 500,
 #' estimand drift across the grid, at the target effect (the SESOI).
 #'
 #' @param design A [declare_recovery()] object.
-#' @param parameter One of `"attrition_rate"`, `"reliability"`, `"icc"`.
+#' @param parameter One of `"attrition_rate"`, `"reliability"`, `"icc"`,
+#'   or `"effect_sd"` (between-laboratory effect SD; requires a
+#'   [multilab_trial()]).
 #' @param values Numeric grid of parameter values to evaluate.
 #' @param sims Simulations per grid point (default 500).
 #' @param seed Optional integer seed.
@@ -61,7 +63,8 @@ effect_fragility <- function(design, effects = NULL, sims = 500,
 #' @export
 nuisance_fragility <- function(design,
                                parameter = c("attrition_rate",
-                                             "reliability", "icc"),
+                                             "reliability", "icc",
+                                             "effect_sd"),
                                values, sims = 500, seed = NULL) {
   stopifnot(
     "`design` must be a declare_recovery() object" =
@@ -75,6 +78,11 @@ nuisance_fragility <- function(design,
     stop("`icc` fragility requires a cluster_trial() data strategy.",
          call. = FALSE)
   }
+  if (parameter == "effect_sd" &&
+      !inherits(design$data_strategy, "recovery_multilab")) {
+    stop("`effect_sd` fragility requires a multilab_trial() data strategy.",
+         call. = FALSE)
+  }
   if (parameter == "attrition_rate" && is.null(design$missingness)) {
     stop("`attrition_rate` fragility requires a declared attrition_model().",
          call. = FALSE)
@@ -86,7 +94,8 @@ nuisance_fragility <- function(design,
     ov <- switch(parameter,
       attrition_rate = list(rate_control = vv, rate_treated = vv),
       reliability = list(reliability = vv),
-      icc = list(icc = vv))
+      icc = list(icc = vv),
+      effect_sd = list(effect_sd = vv))
     list(value = vv, overrides = c(list(effect = theta), ov))
   })
   out <- fragility_rows(design, specs, sims, value_name = parameter)

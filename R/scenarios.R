@@ -122,6 +122,24 @@ pessimistic_overrides <- function(design) {
         "ICC upper bound: package default (icc + 0.10) - declare `icc_pessimistic` from field evidence")
     }
   }
+  if (inherits(ds, "recovery_multilab")) {
+    if (!is.null(ds$effect_sd_pessimistic)) {
+      overrides$effect_sd <- ds$effect_sd_pessimistic
+      rationale <- c(rationale, sprintf(
+        "between-laboratory effect SD %.3g -> %.3g (declared upper bound)",
+        ds$effect_sd, overrides$effect_sd))
+      tiers <- c(tiers, sprintf(
+        "between-laboratory effect SD upper bound: %s",
+        ds$evidence %||% "researcher-declared (no source stated)"))
+    } else {
+      overrides$effect_sd <- ds$effect_sd + 0.10
+      rationale <- c(rationale, sprintf(
+        "between-laboratory effect SD %.3g -> %.3g (NO upper bound declared; effect_sd + 0.10)",
+        ds$effect_sd, overrides$effect_sd))
+      tiers <- c(tiers,
+        "between-laboratory effect SD upper bound: package default (effect_sd + 0.10) - declare `effect_sd_pessimistic` from field evidence")
+    }
+  }
   if (inherits(ds, "recovery_two_arm") && ds$noncompliance > 0) {
     overrides$noncompliance <- min(ds$noncompliance * 1.5, 0.95)
     rationale <- c(rationale, sprintf(
@@ -169,6 +187,12 @@ scenario_params <- function(design, overrides = list()) {
     p$n_per_arm <- ds$n_per_arm
     p$rho <- ds$baseline_outcome_cor
     p$noncompliance <- overrides$noncompliance %||% ds$noncompliance
+  } else if (inherits(ds, "recovery_multilab")) {
+    p$n_labs <- ds$n_labs
+    p$n_per_arm_per_lab <- ds$n_per_arm_per_lab
+    p$rho <- ds$baseline_outcome_cor
+    p$lab_sd <- ds$lab_sd
+    p$effect_sd <- overrides$effect_sd %||% ds$effect_sd
   } else {
     p$n_clusters <- ds$n_clusters
     p$n_per_cluster <- ds$n_per_cluster

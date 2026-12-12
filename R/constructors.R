@@ -169,6 +169,85 @@ cluster_trial <- function(n_clusters, n_per_cluster, icc,
   )
 }
 
+#' Declare a multi-laboratory trial data strategy
+#'
+#' An individually randomized trial run in one or more laboratories (or
+#' sites). Each laboratory \eqn{l} draws its own treatment effect
+#' \eqn{\theta + b_l} with \eqn{b_l \sim N(0, \code{effect\_sd}^2)} and
+#' its own level \eqn{a_l \sim N(0, \code{lab\_sd}^2)}; units are
+#' randomized 1:1 *within* each laboratory, and the within-laboratory
+#' outcome has unit standard deviation given treatment:
+#' \deqn{Y = a_l + (\theta + b_l) Z + \rho B + \sqrt{1 - \rho^2} \epsilon.}
+#' The target estimand \eqn{\theta} is the mean effect over the
+#' population of laboratories, so `n_labs = 1` declares a
+#' single-laboratory study whose realized effect differs from the target
+#' by its own \eqn{b_l}: more units in that laboratory narrow the
+#' interval around the laboratory-specific effect, not around the target.
+#' The simulated data contain a `lab` id column.
+#'
+#' @param n_labs Integer >= 1. Number of laboratories.
+#' @param n_per_arm_per_lab Integer >= 2. Units recruited per arm in each
+#'   laboratory.
+#' @param effect_sd Numeric >= 0. Declared between-laboratory standard
+#'   deviation of the treatment effect, in within-laboratory outcome-SD
+#'   units.
+#' @param effect_sd_pessimistic Numeric or `NULL`. Upper plausible bound
+#'   of `effect_sd`, used in the pessimistic scenario rows. If `NULL`,
+#'   the pessimistic rows default to `effect_sd + 0.10` and the report
+#'   records the value as a package default (the lowest tier of the
+#'   evidence hierarchy). Declare it explicitly.
+#' @param lab_sd Numeric >= 0. Standard deviation of the laboratory
+#'   level (main effect). It cancels from within-laboratory contrasts
+#'   under balanced randomization but enters a pooled residual variance.
+#' @param baseline_outcome_cor Numeric in \[0, 1). Correlation between
+#'   the observed baseline and the outcome within laboratory.
+#' @param evidence Character or `NULL`. Evidence tier / source for the
+#'   declared and pessimistic `effect_sd` values. Echoed in the report.
+#'
+#' @return An object of class `recovery_data_strategy`.
+#' @export
+#' @examples
+#' multilab_trial(n_labs = 6, n_per_arm_per_lab = 8, effect_sd = 0.3,
+#'                effect_sd_pessimistic = 0.5)
+multilab_trial <- function(n_labs, n_per_arm_per_lab, effect_sd,
+                           effect_sd_pessimistic = NULL, lab_sd = 0,
+                           baseline_outcome_cor = 0.5, evidence = NULL) {
+  stopifnot(
+    "`n_labs` must be a whole number >= 1" =
+      is.numeric(n_labs) && length(n_labs) == 1L && n_labs >= 1 &&
+        n_labs == round(n_labs),
+    "`n_per_arm_per_lab` must be a whole number >= 2" =
+      is.numeric(n_per_arm_per_lab) && length(n_per_arm_per_lab) == 1L &&
+        n_per_arm_per_lab >= 2 &&
+        n_per_arm_per_lab == round(n_per_arm_per_lab),
+    "`effect_sd` must be >= 0" =
+      is.numeric(effect_sd) && length(effect_sd) == 1L && effect_sd >= 0,
+    "`lab_sd` must be >= 0" =
+      is.numeric(lab_sd) && length(lab_sd) == 1L && lab_sd >= 0,
+    "`baseline_outcome_cor` must be in [0, 1)" =
+      is.numeric(baseline_outcome_cor) &&
+        length(baseline_outcome_cor) == 1L &&
+        baseline_outcome_cor >= 0 && baseline_outcome_cor < 1
+  )
+  if (!is.null(effect_sd_pessimistic)) {
+    stopifnot(
+      "`effect_sd_pessimistic` must be >= `effect_sd`" =
+        is.numeric(effect_sd_pessimistic) &&
+          length(effect_sd_pessimistic) == 1L &&
+          effect_sd_pessimistic >= effect_sd
+    )
+  }
+  structure(
+    list(type = "multilab_trial", n_labs = as.integer(n_labs),
+         n_per_arm_per_lab = as.integer(n_per_arm_per_lab),
+         effect_sd = effect_sd,
+         effect_sd_pessimistic = effect_sd_pessimistic, lab_sd = lab_sd,
+         baseline_outcome_cor = baseline_outcome_cor, allocation = 0.5,
+         evidence = evidence),
+    class = c("recovery_multilab", "recovery_data_strategy")
+  )
+}
+
 #' Declare the measurement model for the observed outcome
 #'
 #' Classical additive measurement error, per the manuscript (section 3.1):
@@ -311,6 +390,13 @@ attrition_model <- function(rate, mechanism = c("differential", "mcar"),
 #'   estimand when dropout is MAR given the observed baseline; per the
 #'   manuscript (section 2.3), evaluated through bias against the target,
 #'   not through drift.
+#' * `"lab_effect_ttest"` — for [multilab_trial()] with two or more
+#'   laboratories: the treatment contrast in `y_observed` is estimated
+#'   within each laboratory on the retained sample, followed by a
+#'   one-sample t-test of those contrasts on `n_labs - 1` degrees of
+#'   freedom. The laboratory is the unit of inference, so the interval
+#'   targets the mean effect over laboratories. The formula is recorded
+#'   but not otherwise used.
 #'
 #' @param estimator Character; one of the estimators above.
 #' @param formula The planned model formula. The simulated data provide
@@ -338,7 +424,8 @@ attrition_model <- function(rate, mechanism = c("differential", "mcar"),
 planned_analysis <- function(estimator = c("linear_model",
                                            "lmm_random_intercept",
                                            "cluster_mean_ttest",
-                                           "mi_baseline_adjusted"),
+                                           "mi_baseline_adjusted",
+                                           "lab_effect_ttest"),
                              formula, alpha = 0.05,
                              inference = c("satterthwaite", "kenward_roger",
                                            "wald_z"),
@@ -373,7 +460,8 @@ planned_analysis <- function(estimator = c("linear_model",
 #' recorded as omitted in the report.
 #'
 #' @param target A [target_estimand()] object.
-#' @param data_strategy A [two_arm_trial()] or [cluster_trial()] object.
+#' @param data_strategy A [two_arm_trial()], [cluster_trial()], or
+#'   [multilab_trial()] object.
 #' @param measurement A [measured_outcome()] object, or `NULL` to treat
 #'   the outcome as perfectly reliable (recorded as an omission).
 #' @param missingness An [attrition_model()] object, or `NULL` to model no
@@ -411,7 +499,7 @@ declare_recovery <- function(target, data_strategy, measurement = NULL,
   stopifnot(
     "`target` must be a target_estimand()" =
       inherits(target, "recovery_target"),
-    "`data_strategy` must be a two_arm_trial() or cluster_trial()" =
+    "`data_strategy` must be a two_arm_trial(), cluster_trial(), or multilab_trial()" =
       inherits(data_strategy, "recovery_data_strategy"),
     "`answer_strategy` must be a planned_analysis()" =
       inherits(answer_strategy, "recovery_analysis")
@@ -438,11 +526,17 @@ declare_recovery <- function(target, data_strategy, measurement = NULL,
             "treated as independent. This is recorded in the report.",
             call. = FALSE)
   }
-  if (inherits(data_strategy, "recovery_two_arm") &&
+  if (!inherits(data_strategy, "recovery_cluster") &&
       answer_strategy$estimator %in% c("lmm_random_intercept",
                                        "cluster_mean_ttest")) {
     stop("Cluster-based estimators require a cluster_trial() data strategy.",
          call. = FALSE)
+  }
+  is_multilab <- inherits(data_strategy, "recovery_multilab")
+  lab_level <- answer_strategy$estimator == "lab_effect_ttest"
+  if (lab_level && !(is_multilab && data_strategy$n_labs >= 2)) {
+    stop("Laboratory-level estimators require a multilab_trial() data ",
+         "strategy with n_labs >= 2.", call. = FALSE)
   }
 
   omissions <- character(0)
@@ -454,9 +548,17 @@ declare_recovery <- function(target, data_strategy, measurement = NULL,
     omissions <- c(omissions,
       "Attrition was not modeled; all recruited observations are treated as analyzed.")
   }
-  if (inherits(data_strategy, "recovery_two_arm")) {
+  if (!inherits(data_strategy, "recovery_cluster")) {
     omissions <- c(omissions,
       "Observations are treated as independent (no clustering declared).")
+  }
+  if (!is_multilab) {
+    omissions <- c(omissions,
+      "Between-laboratory variation of the effect was not declared; the effect is treated as identical across laboratories and sites.")
+  }
+  if (is_multilab && !lab_level) {
+    omissions <- c(omissions,
+      "Multi-laboratory data strategy with a pooled estimator: between-laboratory variation of the effect is ignored by the analysis.")
   }
 
   structure(

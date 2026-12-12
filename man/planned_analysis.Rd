@@ -6,7 +6,7 @@
 \usage{
 planned_analysis(
   estimator = c("linear_model", "lmm_random_intercept", "cluster_mean_ttest",
-    "mi_baseline_adjusted"),
+    "mi_baseline_adjusted", "lab_effect_ttest"),
   formula,
   alpha = 0.05,
   inference = c("satterthwaite", "kenward_roger", "wald_z"),
@@ -70,5 +70,12 @@ rules with Barnard-Rubin degrees of freedom. Identifiable for the ITT
 estimand when dropout is MAR given the observed baseline; per the
 manuscript (section 2.3), evaluated through bias against the target,
 not through drift.
+\item \code{"lab_effect_ttest"} — for \code{\link[=multilab_trial]{multilab_trial()}} with two or more
+laboratories: the treatment contrast in \code{y_observed} is estimated
+within each laboratory on the retained sample, followed by a
+one-sample t-test of those contrasts on \code{n_labs - 1} degrees of
+freedom. The laboratory is the unit of inference, so the interval
+targets the mean effect over laboratories. The formula is recorded
+but not otherwise used.
 }
 }
