@@ -50,7 +50,9 @@ build_dd_design <- function(p) {
       DeclareDesign::declare_assignment(
         treatment = randomizr::complete_ra(N = N, m = m_treat)
       ) +
-      DeclareDesign::declare_reveal(y_true, treatment)
+      DeclareDesign::declare_measurement(
+        y_true = fabricatr::reveal_outcomes(y_true ~ treatment)
+      )
   } else {
     n_cl <- p$n_clusters
     n_pp <- p$n_per_cluster
@@ -76,7 +78,9 @@ build_dd_design <- function(p) {
       DeclareDesign::declare_assignment(
         treatment = randomizr::cluster_ra(clusters = cluster, m = m_cl)
       ) +
-      DeclareDesign::declare_reveal(y_true, treatment)
+      DeclareDesign::declare_measurement(
+        y_true = fabricatr::reveal_outcomes(y_true ~ treatment)
+      )
   }
 
   # Measurement: classical ADDITIVE error, Var(e) = 1/r - 1, so that
