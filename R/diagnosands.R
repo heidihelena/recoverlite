@@ -11,7 +11,8 @@
 # contributing counts, use a nonparametric bootstrap MCSE that resamples
 # over all included simulations and recomputes the significance
 # conditioning within each resample, and are marked unstable below the
-# pre-specified minimum count.
+# pre-specified minimum count. Replication yield is informational and
+# never thresholded (see replication_yield() below).
 
 mcse_prop <- function(p, n) {
   if (is.na(p) || n < 1) return(NA_real_)
@@ -48,6 +49,51 @@ mcse_boot <- function(stat_fun, n_included, B = 500) {
     stat_fun(idx)
   }, numeric(1))
   stats::sd(vals, na.rm = TRUE)
+}
+
+# Fraction of the original estimate a replication must retain to count
+# as a meaningful replication (protocol convention, not a threshold).
+REPLICATION_RETAIN <- 0.5
+
+# Same-design replication yield, conditional on a significant original.
+# Every ordered pair (i, j), i != j, of included simulations is treated
+# as an (original, replication) pair drawn independently from the same
+# scenario. Among pairs whose original is significant, the yield is the
+# share in which the replication is (a) significant, (b) in the direction
+# of the ORIGINAL ESTIMATE, and (c) retains at least `retain` of the
+# original estimate's magnitude. The estimator is the ratio of a
+# U-statistic to the significance rate, computed exactly over all pairs;
+# its MCSE comes from the influence function (Hoeffding projection), so
+# it is deterministic and consumes no random numbers.
+replication_yield <- function(est, sig, retain = REPLICATION_RETAIN) {
+  stopifnot(retain > 0, retain <= 1)
+  sig <- !is.na(sig) & sig
+  n <- length(est)
+  n_sig <- sum(sig)
+  if (n < 2 || n_sig < 1) {
+    return(list(value = NA_real_, mcse = NA_real_, sig_only = NA_real_,
+                n_sig = n_sig))
+  }
+  succ <- numeric(n)    # i as original: successful replications j
+  as_rep <- numeric(n)  # i as replication: originals k it confirms
+  same <- numeric(n)    # i as original: significant same-sign j
+  for (sgn in c(1, -1)) {
+    m <- sig & sign(est) == sgn
+    k <- sum(m)
+    if (k == 0) next
+    a <- abs(est[m])
+    srt <- sort(a)
+    # the pair (i, i) always satisfies the criterion: subtract it
+    succ[m] <- k - findInterval(retain * a, srt, left.open = TRUE) - 1
+    as_rep[m] <- findInterval(a / retain, srt) - 1
+    same[m] <- k - 1
+  }
+  denom <- (n - 1) * n_sig
+  p <- n_sig / n
+  u <- sum(succ) / (n * (n - 1))
+  infl <- ((succ + as_rep) / (n - 1) - 2 * u) / p - (u / p^2) * (sig - p)
+  list(value = sum(succ) / denom, mcse = stats::sd(infl) / sqrt(n),
+       sig_only = sum(same) / denom, n_sig = n_sig)
 }
 
 # sim_df:   per-simulation results from run_scenario()
@@ -185,8 +231,29 @@ compute_diagnosands <- function(sim_df, theta, unit, thresholds, row_type,
                  else
                    "no attrition or exclusions declared; zero in expectation by construction")
 
+  # Replication yield: informational, never thresholded. Appended last
+  # with a deterministic MCSE so every other diagnosand and the random-
+  # number stream are unchanged by its presence.
+  if (row_type == "target") {
+    ry <- replication_yield(est, sig)
+    if (n_ok >= 2 && n_sig > 0) {
+      d_ry <- row("replication_yield", ry$value, ry$mcse, n_sig,
+                  unstable = n_sig < min_n,
+                  note = sprintf(
+                    "Pr(same-design replication significant, in the original direction, retaining >= %g%% of the original estimate | original significant); significance and direction alone %.3f; informational (not thresholded)",
+                    100 * REPLICATION_RETAIN, ry$sig_only))
+    } else {
+      d_ry <- row("replication_yield", NA_real_, NA_real_, 0L,
+                  unstable = TRUE,
+                  note = "no significant simulations; not estimable")
+    }
+  } else {
+    d_ry <- row("replication_yield", NA_real_, NA_real_, 0L,
+                note = "n/a: reported under target rows only")
+  }
+
   out <- rbind(d_rej, d_tbias, d_ebias, d_cov, d_cov_obs, d_ts, d_tm,
-               d_prec, d_mf, d_drift)
+               d_prec, d_mf, d_drift, d_ry)
   attr(out, "n_sims") <- S
   attr(out, "n_ok") <- n_ok
   attr(out, "n_sig") <- n_sig

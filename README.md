@@ -135,6 +135,16 @@ design <- declare_recovery(
   MCSE (bootstrap for conditional diagnosands); conditional diagnosands
   report contributing counts and are marked unstable below 200; a margin
   within 2 MCSE of its threshold caps the verdict at RISK.
+* **Replication yield, outside the verdict.** Under each target row the
+  report gives the probability that an independent replication with the
+  *same* design, of a result that reached significance, would itself be
+  significant, in the direction of the original estimate, and retain at
+  least 50% of its magnitude. It is computed exactly over all pairs of
+  simulated studies with a deterministic MCSE, is never thresholded, and
+  also appears in the fragility curves. It is a property of the declared
+  design under the declared assumptions — an upper reference point, not
+  a prediction that a finding will replicate: between-laboratory
+  variation, selective reporting, and a false hypothesis are not in it.
 * **Threshold profiles, not thresholds.** Shipped lenient / default /
   strict profiles (and an estimation profile); the report shows the
   signed margin to every threshold and recomputes the verdict under

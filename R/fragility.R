@@ -119,6 +119,7 @@ fragility_rows <- function(design, specs, sims, value_name) {
       drift = mean(drift), drift_mcse = mcse_mean(drift),
       type_m = if (n_sig > 0) mean(exag) else NA_real_,
       type_m_n = n_sig,
+      replication_yield = replication_yield(est, sig)$value,
       precision = mean(width)
     )
     names(r)[1] <- value_name
