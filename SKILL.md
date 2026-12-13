@@ -108,6 +108,18 @@ y_observed ~ treatment)`. Simulated data columns available to formulas:
 - Type S / Type M are conditional on significance; below 200
   contributing simulations they are flagged UNSTABLE and cap the verdict
   at RISK.
+- `multilab_trial(n_labs, n_per_arm_per_lab, effect_sd, ...)` declares
+  between-laboratory variation of the effect; the target is the mean
+  effect over laboratories. Pair it with `lab_effect_ttest` (needs
+  >= 2 laboratories). A pooled `linear_model` on one laboratory is
+  allowed but will show poor coverage and inflated target-null
+  rejection when `effect_sd > 0` - that is the finding, not a bug.
+- `replication_yield` (target rows; informational, never thresholded):
+  the probability that a same-design replication of a significant result
+  is significant, in the original direction, and retains >= 50% of the
+  original estimate. It assumes the declared assumptions hold in both
+  studies, so read it as an upper reference point for the design, not as
+  a prediction that a finding will replicate.
 - RISK also means: passes declared rows but fails pessimistic rows, or
   any margin within 2 Monte Carlo SEs of a threshold — the fix for the
   latter is more `sims`, not a different threshold.

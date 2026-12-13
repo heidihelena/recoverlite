@@ -21,7 +21,10 @@ test_that("two-arm recovery test runs the confirmatory grid end to end", {
   expect_setequal(diag$diagnosand,
                   c("rejection_rate", "target_bias", "estimator_bias",
                     "coverage", "analyzable_coverage", "type_s", "type_m",
-                    "precision", "model_failure", "estimand_drift"))
+                    "precision", "model_failure", "estimand_drift",
+                    "replication_yield"))
+  ry <- diag[diag$diagnosand == "replication_yield", ]
+  expect_true(ry$value >= 0 && ry$value <= 1)
   # lm on complete data should essentially never fail
   expect_lt(diag$value[diag$diagnosand == "model_failure"], 0.05)
   # Type S / Type M are n/a on null rows

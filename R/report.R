@@ -189,6 +189,14 @@ describe_design <- function(d) {
         "One-sided noncompliance: %.3g of treated receive no treatment.",
         ds$noncompliance))
     }
+  } else if (inherits(ds, "recovery_multilab")) {
+    lines <- c(lines, sprintf(
+      "Data strategy: individually randomized trial in %d laboratory(ies); %d recruited per arm per laboratory, randomized 1:1 within laboratory; declared between-laboratory SD of the effect %.3g%s; laboratory-level SD %.3g; baseline-outcome correlation rho = %.3g. The target is the mean effect over the population of laboratories.",
+      ds$n_labs, ds$n_per_arm_per_lab, ds$effect_sd,
+      if (is.null(ds$effect_sd_pessimistic))
+        " (no upper plausible bound declared)"
+      else sprintf(", upper plausible bound %.3g", ds$effect_sd_pessimistic),
+      ds$lab_sd, ds$baseline_outcome_cor))
   } else {
     lines <- c(lines, sprintf(
       "Data strategy: cluster-randomized trial; %d clusters x %d individuals, sizes fixed by design (allocation %.2g); declared ICC %.3g%s.",

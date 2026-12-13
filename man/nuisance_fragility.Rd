@@ -6,7 +6,7 @@
 \usage{
 nuisance_fragility(
   design,
-  parameter = c("attrition_rate", "reliability", "icc"),
+  parameter = c("attrition_rate", "reliability", "icc", "effect_sd"),
   values,
   sims = 500,
   seed = NULL
@@ -15,7 +15,9 @@ nuisance_fragility(
 \arguments{
 \item{design}{A \code{\link[=declare_recovery]{declare_recovery()}} object.}
 
-\item{parameter}{One of \code{"attrition_rate"}, \code{"reliability"}, \code{"icc"}.}
+\item{parameter}{One of \code{"attrition_rate"}, \code{"reliability"}, \code{"icc"},
+or \code{"effect_sd"} (between-laboratory effect SD; requires a
+\code{\link[=multilab_trial]{multilab_trial()}}).}
 
 \item{values}{Numeric grid of parameter values to evaluate.}
 
